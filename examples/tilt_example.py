@@ -11,6 +11,7 @@ from pathlib import Path
 import jsonlines
 import PIL
 from tqdm import tqdm
+from codecarbon import EmissionsTracker  # Imported CodeCarbon
 
 from vllm import AsyncLLMEngine, LLMEngine, SamplingParams
 from vllm.engine.arg_utils import AsyncEngineArgs, EngineArgs
@@ -50,6 +51,7 @@ class Loader:
         return dataset
 
     def _load_dataset(self) -> Iterator[tuple[Document, list[Question]]]:
+
         with jsonlines.open(self.path / "document.jsonl", "r") as r:
             annotations = list(r)
 
@@ -433,7 +435,16 @@ if __name__ == "__main__":
         disable_log_requests=True,
     )
     args = parser.parse_args()
-    if getattr(args, "async"):
-        asyncio.run(run_async(args))
-    else:
-        run(args)
+
+    custom_directory = "./energy_reports"
+    custom_filename = "kleister_energy.csv"
+
+    # Ensure the directory exists (optional but recommended)
+    os.makedirs(custom_directory, exist_ok=True)
+
+    # Run tracking in a context manager to ensure clean startup/shutdown
+    with EmissionsTracker(measure_power_secs=1, output_dir=custom_directory, output_file=custom_filename) as tracker:
+        if getattr(args, "async"):
+            asyncio.run(run_async(args))
+        else:
+            run(args)
